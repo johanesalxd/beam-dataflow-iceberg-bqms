@@ -2,6 +2,10 @@
 
 A demonstration of Apache Beam with standard BigQueryIO and Managed I/O for BigQuery operations. This demo showcases 8 different pipeline patterns for reading, writing, and copying data.
 
+This repository contains two pipelines:
+- **Batch demo** (`beam_iceberg_demo.py`): 8 sequential pipelines covering BigQueryIO and Managed I/O — described below.
+- **Streaming pipeline** (`pubsub_to_bigquery.py`): PubSub to BigQuery (+ optional Iceberg) — see [README_STREAM.md](README_STREAM.md).
+
 ## What This Demo Does
 
 The demo runs 8 sequential pipelines:
@@ -20,11 +24,17 @@ The demo runs 8 sequential pipelines:
 
 ## Prerequisites
 
-1. **GCP Project Setup**
+1. **uv Package Manager**
+   ```bash
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   ```
+
+2. **GCP Project Setup**
    - Enable BigQuery API
+   - Install Google Cloud SDK (`gcloud`, `bq`, `gsutil`)
    - Set up Application Default Credentials: `gcloud auth application-default login`
 
-2. **Required Resources**
+3. **Required Resources**
    - BigQuery dataset for storing the tables
    - GCS bucket for temporary files (configured in `beam_iceberg_config.py`)
 
@@ -32,9 +42,7 @@ The demo runs 8 sequential pipelines:
 
 1. **Install Dependencies**
    ```bash
-   python3 -m venv .venv
-   source .venv/bin/activate
-   pip install -r requirements.txt
+   uv sync
    ```
 
 2. **Configure Settings**
@@ -46,7 +54,7 @@ The demo runs 8 sequential pipelines:
 
 3. **Run the Demo**
    ```bash
-   python beam_iceberg_demo.py
+   uv run python beam_iceberg_demo.py
    ```
 
 ## Sample Data
@@ -134,17 +142,26 @@ This approach ensures the Iceberg table behaves like a standard table with TRUNC
 
 - `beam_iceberg_demo.py`: Main demo script with 8 pipeline functions
 - `beam_iceberg_config.py`: Configuration settings (update with your project details)
-- `requirements.txt`: Python dependencies
+- `pyproject.toml`: Project metadata and dependencies (`uv`)
+- `schemas/create_iceberg_tables.py`: Utility to create BigQuery Iceberg tables
+- `schemas/generic_table.json`: BigQuery schema definition for the streaming pipeline
 
 ## Project Structure
 
 ```
 .
-├── beam_iceberg_demo.py        # Main demo script with 8 pipeline functions
-├── beam_iceberg_config.py      # Configuration settings (GCP project, datasets, tables)
-├── requirements.txt            # Python dependencies
-├── pyproject.toml             # UV package manager configuration
-└── uv.lock                    # UV lock file for dependency versions
+├── beam_iceberg_demo.py        # Batch demo: 8 pipeline functions
+├── beam_iceberg_config.py      # Shared configuration constants
+├── pubsub_to_bigquery.py       # Streaming pipeline: PubSub -> BigQuery (+ Iceberg)
+├── run_local.sh                # Run streaming pipeline locally (DirectRunner)
+├── run_dataflow.sh             # Deploy streaming pipeline to Dataflow
+├── schemas/
+│   ├── create_iceberg_tables.py  # Utility to create BigQuery Iceberg tables
+│   └── generic_table.json        # BigQuery schema for streaming pipeline
+├── pyproject.toml              # Project metadata and dependencies
+├── uv.lock                     # Locked dependency versions
+├── README.md                   # This file (batch demo)
+└── README_STREAM.md            # Streaming pipeline documentation
 ```
 
 ## Resources
