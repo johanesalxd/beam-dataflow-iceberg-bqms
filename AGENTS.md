@@ -5,9 +5,11 @@
 Apache Beam pipelines demonstrating BigQueryIO and Managed I/O writes to standard BigQuery tables and BigQuery-managed Apache Iceberg tables. Runs on DirectRunner (local) or Google Cloud Dataflow.
 
 - `beam_iceberg_demo.py` -- Batch demo with 8 sequential pipelines (read/write BigQuery + Iceberg)
+- `beam_iceberg_date_demo.py` -- IcebergIO DATE fix demo (cross-language fix for Beam issue #25946)
 - `pubsub_to_bigquery.py` -- Streaming pipeline: PubSub -> BigQuery (+ optional Iceberg)
 - `beam_iceberg_config.py` -- Shared configuration constants
 - `schemas/` -- Iceberg table creation utility and JSON schema definitions
+- `xlang-date-cast/` -- Java Maven module: cross-language DateFieldCastTransform
 
 ## Build and Run
 
@@ -19,6 +21,10 @@ uv sync
 
 # Run batch demo
 uv run python beam_iceberg_demo.py
+
+# Run IcebergIO DATE fix demo (requires Java 21, Maven, and Docker Desktop)
+cd xlang-date-cast && mvn clean package -DskipTests && cd ..
+uv run python beam_iceberg_date_demo.py
 
 # Run streaming pipeline locally (DirectRunner)
 uv run python pubsub_to_bigquery.py \
@@ -58,7 +64,7 @@ uv lock                # Update lock file
 uv sync                # Install from lock file
 ```
 
-Core dependencies: `apache-beam[gcp]>=2.67.0`, `google-cloud-pubsub`, `google-cloud-bigquery`.
+Core dependencies: `apache-beam[gcp]>=2.70.0`, `google-cloud-pubsub`, `google-cloud-bigquery`.
 
 ## Testing
 
@@ -214,6 +220,24 @@ except (json.JSONDecodeError, UnicodeDecodeError) as e:
 - Google Cloud project with BigQuery, PubSub, Dataflow, and Cloud Storage APIs enabled.
 - Application Default Credentials configured: `gcloud auth application-default login`.
 - `gcloud`, `bq`, and `gsutil` CLI tools installed.
+
+## IcebergIO DATE Fix Prerequisites (`beam_iceberg_date_demo.py` only)
+
+The DATE fix demo uses a cross-language Java transform and requires additional tooling:
+
+- **Java 21** -- Required to build and run the cross-language transform. Java 26 breaks the Hadoop/Iceberg runtime (`getSubject is not supported`).
+- **Maven** -- Build the JAR: `cd xlang-date-cast && mvn clean package -DskipTests`
+- **Docker Desktop** -- Must be running. Beam spawns a Java expansion service container to execute `JavaExternalTransform` and `managed.Write(managed.ICEBERG, ...)`.
+
+The built JAR is expected at `xlang-date-cast/target/xlang-date-cast-1.0-SNAPSHOT.jar`. The demo raises `FileNotFoundError` with build instructions if the JAR is missing.
+
+### Cross-language DATE fix: how it works
+
+The Beam Python SDK cannot express `beam:logical_type:date:v1` in a way that survives the Python-to-Java cross-language boundary (Beam issue [#25946](https://github.com/apache/beam/issues/25946)). Without the fix, date values produce wrong Iceberg column types (`timestamptz`, `string`, `long`) or fail at runtime with `Instant cannot be cast to LocalDate`.
+
+Fix: pass date fields as ISO-8601 strings from Python, then insert `JavaExternalTransform("local.beam.DateFieldCastTransform")` before the Iceberg write. The Java transform converts selected fields to `SqlTypes.DATE` (`java.time.LocalDate`) so IcebergIO writes correct Iceberg `DATE` columns.
+
+The `PortableDatePreview` logical type must be registered on the Python side (done at module level in `beam_iceberg_date_demo.py`) so Python can deserialize the DATE-typed schema returned by the Java transform.
 
 ## Security
 

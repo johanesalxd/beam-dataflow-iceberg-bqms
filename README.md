@@ -2,8 +2,9 @@
 
 A demonstration of Apache Beam with standard BigQueryIO and Managed I/O for BigQuery operations. This demo showcases 8 different pipeline patterns for reading, writing, and copying data.
 
-This repository contains two pipelines:
+This repository contains three pipelines:
 - **Batch demo** (`beam_iceberg_demo.py`): 8 sequential pipelines covering BigQueryIO and Managed I/O — described below.
+- **IcebergIO DATE fix demo** (`beam_iceberg_date_demo.py`): Demonstrates the fix for [Beam issue #25946](https://github.com/apache/beam/issues/25946) — DATE fields written correctly to Iceberg via a cross-language Java transform. Requires Java 21, Maven, and Docker Desktop.
 - **Streaming pipeline** (`pubsub_to_bigquery.py`): PubSub to BigQuery (+ optional Iceberg) — see [README_STREAM.md](README_STREAM.md).
 
 ## What This Demo Does
@@ -37,6 +38,11 @@ The demo runs 8 sequential pipelines:
 3. **Required Resources**
    - BigQuery dataset for storing the tables
    - GCS bucket for temporary files (configured in `beam_iceberg_config.py`)
+
+4. **IcebergIO DATE fix demo only** (`beam_iceberg_date_demo.py`)
+   - **Java 21** — required to build and run the cross-language transform. Java 26 breaks the Hadoop/Iceberg runtime.
+   - **Maven** — build the JAR: `cd xlang-date-cast && mvn clean package -DskipTests`
+   - **Docker Desktop** — must be running; Beam spawns a Java expansion service container at runtime.
 
 ## Quick Start
 
@@ -141,16 +147,19 @@ This approach ensures the Iceberg table behaves like a standard table with TRUNC
 ## Files
 
 - `beam_iceberg_demo.py`: Main demo script with 8 pipeline functions
+- `beam_iceberg_date_demo.py`: IcebergIO DATE fix demo (cross-language Java transform)
 - `beam_iceberg_config.py`: Configuration settings (update with your project details)
 - `pyproject.toml`: Project metadata and dependencies (`uv`)
 - `schemas/create_iceberg_tables.py`: Utility to create BigQuery Iceberg tables
 - `schemas/generic_table.json`: BigQuery schema definition for the streaming pipeline
+- `xlang-date-cast/`: Java Maven module containing `DateFieldCastTransform`
 
 ## Project Structure
 
 ```
 .
 ├── beam_iceberg_demo.py        # Batch demo: 8 pipeline functions
+├── beam_iceberg_date_demo.py   # IcebergIO DATE fix demo (Beam issue #25946)
 ├── beam_iceberg_config.py      # Shared configuration constants
 ├── pubsub_to_bigquery.py       # Streaming pipeline: PubSub -> BigQuery (+ Iceberg)
 ├── run_local.sh                # Run streaming pipeline locally (DirectRunner)
@@ -158,6 +167,10 @@ This approach ensures the Iceberg table behaves like a standard table with TRUNC
 ├── schemas/
 │   ├── create_iceberg_tables.py  # Utility to create BigQuery Iceberg tables
 │   └── generic_table.json        # BigQuery schema for streaming pipeline
+├── xlang-date-cast/
+│   ├── pom.xml                   # Maven build (Java 21, Beam 2.70.0)
+│   └── src/main/java/local/beam/
+│       └── DateFieldCastTransform.java  # Cross-language DATE cast transform
 ├── pyproject.toml              # Project metadata and dependencies
 ├── uv.lock                     # Locked dependency versions
 ├── README.md                   # This file (batch demo)
@@ -170,3 +183,4 @@ This approach ensures the Iceberg table behaves like a standard table with TRUNC
 - [Apache Beam Managed I/O](https://beam.apache.org/documentation/io/managed/)
 - [Apache Beam Documentation](https://beam.apache.org/documentation/)
 - [Dataflow Managed I/O for Iceberg](https://cloud.google.com/dataflow/docs/guides/managed-io-iceberg)
+- [Beam issue #25946](https://github.com/apache/beam/issues/25946) — IcebergIO DATE field bug (original investigation and fix source: `beam-iceberg-date`)
