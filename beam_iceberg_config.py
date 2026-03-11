@@ -9,7 +9,7 @@ Shared constants for:
 # GCP Project Configuration
 GCP_PROJECT = "your-project-id"
 BQ_DATASET = "your-dataset-name"
-GCS_BUCKET = "your-bucket-name"
+GCS_BUCKET = "gs://your-bucket-name"
 # GCS_WAREHOUSE_PATH = f'{GCS_BUCKET}/iceberg-warehouse'
 REGION = "us-central1"
 
