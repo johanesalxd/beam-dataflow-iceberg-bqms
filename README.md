@@ -28,6 +28,24 @@ beam.Create(rows)                     # date fields as ISO-8601 strings
   -> managed.Write(ICEBERG)           # writes correct DATE columns
 ```
 
+### Managed I/O and IcebergIO
+
+This demo uses `managed.Write(managed.ICEBERG)` (Managed I/O) as the Python-facing API. Under the hood, Managed I/O delegates to [IcebergIO](https://beam.apache.org/releases/javadoc/current/org/apache/beam/sdk/io/iceberg/package-summary.html) on the Java side via a `SchemaTransform` bridge:
+
+```
+managed.Write(managed.ICEBERG)               # Python Managed I/O API
+  -> IcebergWriteSchemaTransformProvider     # SchemaTransform bridge (Java)
+    -> IcebergIO.writeRows()                 # actual Iceberg write (Java)
+```
+
+The DATE bug ([#25946](https://github.com/apache/beam/issues/25946)) is in IcebergIO's handling of Beam logical types across the cross-language boundary. Since Managed I/O wraps IcebergIO, **both APIs are affected by the same bug and both benefit from the `DateFieldCastTransform` fix**.
+
+The `DateFieldCastTransform` itself has no IcebergIO or Managed I/O dependency — it only depends on `beam-sdks-java-core` (see `xlang-date-cast/pom.xml`) and operates purely at the Beam schema level, converting string fields to `SqlTypes.DATE` before the data reaches the write step.
+
+References:
+- [`IcebergWriteSchemaTransformProvider` Javadoc](https://beam.apache.org/releases/javadoc/current/org/apache/beam/sdk/io/iceberg/IcebergWriteSchemaTransformProvider.html): "SchemaTransform implementation for `IcebergIO.writeRows()`"
+- [Dataflow: Write to Apache Iceberg](https://cloud.google.com/dataflow/docs/guides/write-to-iceberg): lists both `beam-sdks-java-managed` and `beam-sdks-java-io-iceberg` as required dependencies
+
 ### Sample Data
 
 The pipeline inputs employee records with date fields as **plain Python strings** (ISO-8601 format). The `DateFieldCastTransform` converts only the date fields to `SqlTypes.DATE` on the Java side before the Iceberg write — all other fields pass through unchanged.
